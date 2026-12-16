@@ -2362,6 +2362,28 @@ export function GroupMemberPreview(props: { thread: SidebarThreadSummary; wokeAt
   );
 }
 
+export function SidebarPreviewBadge({
+  status,
+  children,
+}: {
+  status: ReturnType<typeof resolveSidebarThreadStatus>["topStatus"];
+  children?: ReactNode;
+}) {
+  if (!status && !children) return null;
+  return (
+    <span className="absolute right-0.5 bottom-px flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sidebar text-2xs leading-none font-medium tabular-nums">
+      {status ? (
+        <>
+          <TopStatusIcon icon={status.icon} className={cn("translate-y-0", status.className)} />
+          <span className="sr-only">{status.label}</span>
+        </>
+      ) : (
+        <span className="px-0.5">{children}</span>
+      )}
+    </span>
+  );
+}
+
 export const SidebarThreadPreview = memo(function SidebarThreadPreview(
   props: Pick<
     SidebarThreadRowProps,
@@ -2432,16 +2454,7 @@ export const SidebarThreadPreview = memo(function SidebarThreadPreview(
       }
     >
       <ProjectMonogram text={monogram} color={color} className="size-6" />
-      {topStatus ? (
-        <span
-          className={cn(
-            "absolute right-0 bottom-0 flex size-4 items-center justify-center rounded-full bg-sidebar",
-            topStatus.className,
-          )}
-        >
-          <TopStatusIcon icon={topStatus.icon} className="translate-y-0" />
-        </span>
-      ) : null}
+      <SidebarPreviewBadge status={topStatus} />
     </ThreadHoverCardTrigger>
   );
 });

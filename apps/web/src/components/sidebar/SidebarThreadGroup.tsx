@@ -58,6 +58,7 @@ import {
   SIDEBAR_SORTABLE_DRAG_DISABLED,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
   GroupMemberPreview,
+  SidebarPreviewBadge,
   SnoozeWakeLabel,
   TopStatusIcon,
   resolveThreadStatusPresentation,
@@ -305,7 +306,7 @@ export function SidebarThreadGroupPreview(props: {
             data-sidebar-row={id}
             aria-expanded={!collapsed}
             onClick={props.onToggle}
-            className="relative flex size-10 cursor-pointer items-center justify-center rounded-lg outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="relative flex size-10 cursor-pointer items-start justify-center rounded-lg pt-1 outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
       >
@@ -316,24 +317,16 @@ export function SidebarThreadGroupPreview(props: {
           <FolderIcon className="size-5" />
         )}
         <ChevronDownIcon
+          strokeWidth={2.5}
           className={cn(
-            "absolute bottom-0 left-0 size-3 text-secondary-label",
+            "absolute bottom-px left-0.5 size-3.5 text-secondary-label",
             collapsed && "-rotate-90",
           )}
         />
-        <span className="absolute right-0 bottom-0 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sidebar text-xs font-medium tabular-nums">
-          {status ? (
-            <>
-              <TopStatusIcon icon={status.icon} className={status.className} />
-              <span className="sr-only">{status.label}</span>
-            </>
-          ) : (
-            <>
-              {members.length}
-              {partial ? "+" : null}
-            </>
-          )}
-        </span>
+        <SidebarPreviewBadge status={status}>
+          {members.length}
+          {partial ? "+" : null}
+        </SidebarPreviewBadge>
       </ThreadHoverCardTrigger>
       {props.children}
     </div>
