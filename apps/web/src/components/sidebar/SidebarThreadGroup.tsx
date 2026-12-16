@@ -288,7 +288,7 @@ export function SidebarThreadGroupPreview(props: {
       role="group"
       aria-label={group.name}
       className={cn(
-        "relative isolate mb-1 flex shrink-0 flex-col gap-0.5 rounded-xl border border-sidebar-foreground/20 bg-sidebar-foreground/4 p-px last:mb-2",
+        "relative isolate mb-1 flex shrink-0 flex-col gap-0.5 rounded-xl border border-sidebar-foreground/16 bg-sidebar-foreground/3 p-px last:mb-2",
         props.tint &&
           cn(
             "before:absolute before:inset-0 before:-z-10 before:rounded-[inherit]",

@@ -1,8 +1,8 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { projectMonogram } from "@t3tools/shared/projectMonogram";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
-import { deriveProjectIdentity } from "../../projectIdentity";
 import { ProjectMonogram } from "../ProjectMonogram";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
@@ -2409,7 +2409,6 @@ export const SidebarThreadPreview = memo(function SidebarThreadPreview(
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
-  const { monogram, color } = deriveProjectIdentity(thread.title);
   return (
     <ThreadHoverCardTrigger
       align="center"
@@ -2453,7 +2452,15 @@ export const SidebarThreadPreview = memo(function SidebarThreadPreview(
         />
       }
     >
-      <ProjectMonogram text={monogram} color={color} className="size-6" />
+      <ProjectMonogram
+        text={projectMonogram(thread.title)}
+        className={cn(
+          "size-6 rounded-md bg-sidebar",
+          props.isActive
+            ? "text-sidebar-foreground *:bg-sidebar-foreground/18"
+            : "text-sidebar-foreground/80 *:bg-sidebar-foreground/10",
+        )}
+      />
       <SidebarPreviewBadge status={topStatus} />
     </ThreadHoverCardTrigger>
   );
