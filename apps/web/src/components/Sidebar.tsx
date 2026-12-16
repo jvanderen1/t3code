@@ -264,6 +264,7 @@ import {
   outlineGroupId,
   outlineSection,
   SidebarThreadGroup,
+  SidebarThreadGroupPreview,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
@@ -3696,35 +3697,57 @@ export default function Sidebar({
       ? shortcutLabelForCommand(keybindings, "chat.newLocal")
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
+  const renderThreadPreview = (thread: EnvironmentThreadShell) => {
+    const key = threadShellKey(thread);
+    const projectKey = `${thread.environmentId}:${thread.projectId}` as const;
+    return (
+      <SidebarThreadPreview
+        key={key}
+        groupRowId={outlines.get(key)?.id}
+        thread={thread}
+        isActive={routeRowThreadKey === key}
+        wokeAt={threadWokeAt(thread, { now: snoozeNow })}
+        project={projectByKey.get(projectKey) ?? null}
+        projectDisplayName={projectDisplayNameByKey.get(projectKey) ?? null}
+        projectIconFallbacks={projectIconFallbacksByKey.get(projectKey)}
+        environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+        environmentMachine={environmentMachineById.get(thread.environmentId) ?? "server"}
+        providerEntryByInstanceId={
+          providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES
+        }
+        onThreadActivate={activatePreview}
+      />
+    );
+  };
   return (
     <SidebarFolderDrop>
       {previewHost &&
-        orderedThreadKeys.length > 0 &&
+        allOrderedThreadKeys.length > 0 &&
         createPortal(
           <TooltipScrollDismissArea
             ref={attachSidebarTree}
             className="flex flex-col items-center overflow-y-auto overscroll-contain [scrollbar-width:none]"
           >
-            {orderedThreadKeys.map((key) => {
+            {allOrderedThreadKeys.map((key) => {
               const thread = threadByKey.get(key);
               if (!thread) return null;
-              const projectKey = `${thread.environmentId}:${thread.projectId}` as const;
+              const outline = outlines.get(key);
+              if (!outline) return renderThreadPreview(thread);
+              if (outline.members[0] !== thread) return null;
               return (
-                <SidebarThreadPreview
-                  key={key}
-                  thread={thread}
-                  isActive={routeRowThreadKey === key}
-                  wokeAt={threadWokeAt(thread, { now: snoozeNow })}
-                  project={projectByKey.get(projectKey) ?? null}
-                  projectDisplayName={projectDisplayNameByKey.get(projectKey) ?? null}
-                  projectIconFallbacks={projectIconFallbacksByKey.get(projectKey)}
-                  environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
-                  environmentMachine={environmentMachineById.get(thread.environmentId) ?? "server"}
-                  providerEntryByInstanceId={
-                    providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES
-                  }
-                  onThreadActivate={activatePreview}
-                />
+                <SidebarThreadGroupPreview
+                  key={outline.id}
+                  outline={outline}
+                  tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
+                  now={snoozeNow}
+                  onToggle={() => toggleGroup(outline.section, outline.group.id)}
+                >
+                  {outline.members.map((member) =>
+                    outline.collapsed && threadShellKey(member) !== routeRowThreadKey
+                      ? null
+                      : renderThreadPreview(member),
+                  )}
+                </SidebarThreadGroupPreview>
               );
             })}
           </TooltipScrollDismissArea>,

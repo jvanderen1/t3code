@@ -7,6 +7,7 @@ import {
 import {
   canSnooze,
   hasQueuedTurnStart,
+  threadWokeAt,
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -18,7 +19,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import * as Schema from "effect/Schema";
-import { useLayoutEffect, useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { observeResize } from "~/lib/observeResize";
@@ -33,6 +34,7 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  FolderIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -42,6 +44,7 @@ import {
 } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
+import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadGroupIcon } from "../ProjectFavicon";
 import { projectIconTintClassName } from "../../projectIconColors";
 import {
@@ -54,6 +57,7 @@ import {
   SIDEBAR_GROUP_DRAG_OFFSET,
   SIDEBAR_SORTABLE_DRAG_DISABLED,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
+  GroupMemberPreview,
   SnoozeWakeLabel,
   TopStatusIcon,
   resolveThreadStatusPresentation,
@@ -240,6 +244,102 @@ export function useSidebarOutlines(input: {
   };
 }
 
+function useHeadingStatus(members: readonly Thread[], collapsed: boolean) {
+  const gt = useGT();
+  const localLastVisitedAtById = useUiStateStore((state) =>
+    collapsed ? state.threadLastVisitedAtById : null,
+  );
+  const headingStatus = localLastVisitedAtById
+    ? resolveHeadingStatus(members, localLastVisitedAtById)
+    : null;
+  return headingStatus
+    ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
+    : null;
+}
+
+function GroupPreviewCard({ outline, now }: { outline: Outline; now: string }) {
+  return (
+    <ThreadHoverCard title={outline.group.name}>
+      <div className="grid max-h-[50vh] gap-2 overflow-y-auto overscroll-contain">
+        {outline.members.map((member) => (
+          <GroupMemberPreview
+            key={scopedThreadKey(scopeThreadRef(member.environmentId, member.id))}
+            thread={member}
+            wokeAt={threadWokeAt(member, { now })}
+          />
+        ))}
+      </div>
+    </ThreadHoverCard>
+  );
+}
+
+export function SidebarThreadGroupPreview(props: {
+  outline: Outline;
+  tint: ProjectIconColor | undefined;
+  now: string;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const { group, collapsed, members, id, partial } = props.outline;
+  const status = useHeadingStatus(members, collapsed);
+  return (
+    <div
+      role="group"
+      aria-label={group.name}
+      className={cn(
+        "relative isolate mb-1 flex shrink-0 flex-col gap-0.5 rounded-xl border border-sidebar-foreground/20 bg-sidebar-foreground/4 p-px last:mb-2",
+        props.tint &&
+          cn(
+            "before:absolute before:inset-0 before:-z-10 before:rounded-[inherit]",
+            projectIconTintClassName(props.tint),
+          ),
+      )}
+    >
+      <ThreadHoverCardTrigger
+        align="center"
+        sideOffset={8}
+        card={<GroupPreviewCard outline={props.outline} now={props.now} />}
+        render={
+          <button
+            type="button"
+            data-sidebar-row={id}
+            aria-expanded={!collapsed}
+            onClick={props.onToggle}
+            className="relative flex size-10 cursor-pointer items-center justify-center rounded-lg outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          />
+        }
+      >
+        <span className="sr-only">{group.name}</span>
+        {group.icon ? (
+          <ThreadGroupIcon icon={group.icon} className="size-5" />
+        ) : (
+          <FolderIcon className="size-5" />
+        )}
+        <ChevronDownIcon
+          className={cn(
+            "absolute bottom-0 left-0 size-3 text-secondary-label",
+            collapsed && "-rotate-90",
+          )}
+        />
+        <span className="absolute right-0 bottom-0 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sidebar text-xs font-medium tabular-nums">
+          {status ? (
+            <>
+              <TopStatusIcon icon={status.icon} className={status.className} />
+              <span className="sr-only">{status.label}</span>
+            </>
+          ) : (
+            <>
+              {members.length}
+              {partial ? "+" : null}
+            </>
+          )}
+        </span>
+      </ThreadHoverCardTrigger>
+      {props.children}
+    </div>
+  );
+}
+
 export function SidebarThreadGroup(props: {
   outline: Outline;
   canEdit: boolean;
@@ -311,15 +411,7 @@ export function SidebarThreadGroup(props: {
     if (!snoozed) setPresets(resolveSnoozePresets(now, props.timestampFormat, environmentId, m));
   };
   const sharedWake = props.outline.sharedWakeAt;
-  const localLastVisitedAtById = useUiStateStore((state) =>
-    collapsed ? state.threadLastVisitedAtById : null,
-  );
-  const headingStatus = localLastVisitedAtById
-    ? resolveHeadingStatus(members, localLastVisitedAtById)
-    : null;
-  const status = headingStatus
-    ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
-    : null;
+  const status = useHeadingStatus(members, collapsed);
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({

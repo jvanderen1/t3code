@@ -2329,6 +2329,39 @@ const scrollHighlightedResultIntoView = (node: HTMLElement | null) => {
   node?.scrollIntoView({ block: "nearest" });
 };
 
+function useThreadPreview(arranged: SidebarThreadSummary, wokeAt: string | null) {
+  const gt = useGT();
+  const thread = useSidebarRowThread(arranged);
+  const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  const key = scopedThreadKey(threadRef);
+  const localVisit = useUiStateStore((state) => state.threadLastVisitedAtById[key]);
+  const { status, topStatus } = resolveSidebarThreadStatus(
+    thread,
+    resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisit),
+    wokeAt,
+    gt,
+  );
+  return { thread, threadRef, key, status, topStatus };
+}
+
+export function GroupMemberPreview(props: { thread: SidebarThreadSummary; wokeAt: string | null }) {
+  const { thread, status, topStatus } = useThreadPreview(props.thread, props.wokeAt);
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="min-w-0 truncate" dir={textDirection(thread.title)}>
+        {thread.title}
+      </span>
+      <span className="shrink-0">
+        {topStatus ? (
+          <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+        ) : (
+          <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+        )}
+      </span>
+    </div>
+  );
+}
+
 export const SidebarThreadPreview = memo(function SidebarThreadPreview(
   props: Pick<
     SidebarThreadRowProps,
@@ -2342,18 +2375,11 @@ export const SidebarThreadPreview = memo(function SidebarThreadPreview(
     | "environmentMachine"
     | "providerEntryByInstanceId"
     | "onThreadActivate"
-  >,
+  > & { groupRowId: string | undefined },
 ) {
-  const gt = useGT();
-  const thread = useSidebarRowThread(props.thread);
-  const threadRef = scopeThreadRef(thread.environmentId, thread.id);
-  const key = scopedThreadKey(threadRef);
-  const localVisit = useUiStateStore((state) => state.threadLastVisitedAtById[key]);
-  const { status, topStatus } = resolveSidebarThreadStatus(
-    thread,
-    resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisit),
+  const { thread, threadRef, key, status, topStatus } = useThreadPreview(
+    props.thread,
     props.wokeAt,
-    gt,
   );
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
@@ -2391,11 +2417,13 @@ export const SidebarThreadPreview = memo(function SidebarThreadPreview(
           type="button"
           ref={props.isActive ? scrollHighlightedResultIntoView : undefined}
           data-sidebar-row={key}
+          data-sidebar-parent={props.groupRowId}
           aria-label={accessibility.label}
           aria-current={accessibility.current}
           onClick={() => props.onThreadActivate(threadRef)}
           className={cn(
-            "relative mb-1 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none last:mb-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            !props.groupRowId && "mb-1 last:mb-2",
             props.isActive
               ? "bg-sidebar-row-active before:absolute before:-left-1 before:h-5 before:w-0.5 before:rounded-r before:bg-sidebar-foreground"
               : "hover:bg-sidebar-row-hover",
