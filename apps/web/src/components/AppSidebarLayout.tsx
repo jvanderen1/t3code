@@ -420,6 +420,22 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   );
 }
 
+// The full list stays mounted for shortcuts, but its offscreen DOM is inert.
+function ThreadPreviewHost({ onMount }: { onMount: (node: HTMLElement | null) => void }) {
+  const { open, isMobile } = useSidebar();
+  const gt = useGT();
+  if (open || isMobile) return null;
+  return (
+    <nav
+      ref={onMount}
+      {...workspaceAreaProps("sidebar", 0, gt`Threads`)}
+      role="navigation"
+      data-thread-previews=""
+      className="flex w-(--sidebar-width-icon) shrink-0 flex-col border-r bg-sidebar pt-(--workspace-topbar-height) text-sidebar-foreground empty:hidden [[data-sidebar-drag-state=expanded]_&]:hidden"
+    />
+  );
+}
+
 export function AppSidebarLayout({
   children,
   showSidebar = true,
@@ -428,6 +444,7 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
+  const [previewHost, setPreviewHost] = useState<HTMLElement | null>(null);
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
@@ -477,7 +494,7 @@ export function AppSidebarLayout({
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
-        className="h-dvh! min-h-0!"
+        className="h-dvh! min-h-0! has-[>[data-thread-previews]:not(:empty)]:[--sidebar-preview-width:var(--sidebar-width-icon)]"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
@@ -504,9 +521,10 @@ export function AppSidebarLayout({
               }}
               style={windowControlsInsetStyle}
             >
-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
+              <ThreadSidebar routeReveal={sidebarRouteReveal} previewHost={previewHost} />
               <SidebarRail onDoubleClick={resetSidebarWidth} />
             </Sidebar>
+            <ThreadPreviewHost onMount={setPreviewHost} />
           </>
         ) : null}
         {children}

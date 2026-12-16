@@ -2,6 +2,8 @@ import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
+import { deriveProjectIdentity } from "../../projectIdentity";
+import { ProjectMonogram } from "../ProjectMonogram";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
@@ -133,7 +135,6 @@ import {
   ThreadWorktreeIndicator,
   prStatusIndicator,
   terminalStatusFromRunningIds,
-  type TerminalStatusIndicator,
   useLinkedThreadPullRequestWithSupport,
   ThreadSearchPullRequestNumber,
 } from "../ThreadStatusIndicators";
@@ -330,14 +331,9 @@ function SidebarThreadTooltip({
   projectDisplayName,
   environmentLabel,
   environmentMachine,
-  providerEntry,
   providerEntryByInstanceId,
-  showInstanceBadge,
-  modelInstanceId,
-  modelLabel,
   branchMismatch,
-  terminalStatus,
-  terminalProcessCount,
+  activity,
 }: {
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
@@ -345,18 +341,29 @@ function SidebarThreadTooltip({
   projectDisplayName: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
-  providerEntry: SidebarProviderEntry | null;
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
-  showInstanceBadge: boolean;
-  modelInstanceId: string;
-  modelLabel: string;
+  activity?: ReactNode;
   branchMismatch: {
     threadBranch: string;
     currentBranch: string;
   } | null;
-  terminalStatus: TerminalStatusIndicator | null;
-  terminalProcessCount: number;
 }) {
+  const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
+  const providerEntry = providerEntryByInstanceId.get(modelInstanceId) ?? null;
+  const showInstanceBadge =
+    providerEntry !== null &&
+    shouldShowInstanceBadge(providerEntry, providerEntryByInstanceId.values());
+  const selectedModel = providerEntry?.models.find(
+    (model) => model.slug === thread.modelSelection.model,
+  );
+  const modelLabel = selectedModel
+    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
+    : formatModelSlugName(thread.modelSelection.model);
+
+  const runningTerminalIds = useThreadRunningTerminalIds({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+  });
   const driverKind = providerEntry?.driverKind ?? null;
   const worktreePath = thread.worktreePath?.trim();
   const previousProviderNames = thread.providerInstanceHistory
@@ -365,6 +372,7 @@ function SidebarThreadTooltip({
   const supportsMultiplePullRequests = useSupportsMultiplePullRequests(thread.environmentId);
   const gt = useGT();
   const m = useMessages();
+  const terminalStatus = terminalStatusFromRunningIds(runningTerminalIds, m);
   return (
     <>
       <ThreadHoverCard
@@ -381,6 +389,7 @@ function SidebarThreadTooltip({
           ) : null
         }
       >
+        {activity}
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
             {project ? (
@@ -472,7 +481,7 @@ function SidebarThreadTooltip({
               className={cn("size-3 shrink-0", terminalStatus.colorClass)}
             />
             <div className="min-w-0 truncate text-foreground/75">
-              {terminalProcessLabel(terminalProcessCount, m)}
+              {terminalProcessLabel(runningTerminalIds.length, m)}
             </div>
           </div>
         ) : null}
@@ -659,21 +668,23 @@ export function SortableThreadRow(
     transition: contextDrag && isDragging ? "transform 150ms ease-out" : transition,
     isDragging: isDragging && !contextDrag,
   };
-  // The sidebar arranges rows from quiet shells, which hold still while a
-  // thread streams; reading the live shell here re-renders only this row.
-  const liveThread = useThreadShell(
-    scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id),
-  );
-  // A runtime on the arranged copy but not the run-less live shell is the list's launch overlay.
-  const thread =
-    liveThread === null
-      ? rowProps.thread
-      : rowProps.thread.runtime !== null
-        ? asLaunchingThread(liveThread)
-        : liveThread;
+  const thread = useSidebarRowThread(rowProps.thread);
   // Keyed by variant so a card/slim switch remounts the row.
   return <SidebarThreadRow key={rowProps.variant} {...rowProps} thread={thread} sortable={bag} />;
 }
+
+function useSidebarRowThread(arranged: SidebarThreadSummary) {
+  // The sidebar arranges rows from quiet shells, which hold still while a
+  // thread streams; reading the live shell here re-renders only this row.
+  const liveThread = useThreadShell(scopeThreadRef(arranged.environmentId, arranged.id));
+  // A runtime on the arranged copy but not the run-less live shell is the list's launch overlay.
+  return liveThread === null
+    ? arranged
+    : arranged.runtime !== null
+      ? asLaunchingThread(liveThread)
+      : liveThread;
+}
+
 export type SidebarSweepAction = "settle" | "unsettle" | "unsnooze";
 const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
   pin: (
@@ -1081,8 +1092,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     environmentId: thread.environmentId,
     threadId: thread.id,
   });
-  const terminalStatus = terminalStatusFromRunningIds(runningTerminalIds, messages);
-  const terminalProcessCount = runningTerminalIds.length;
   const hasUnsentDraft = useThreadHasUnsentDraft(props.isRouteThread ? null : threadRef);
   const handleDiscardDraftClick = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -1147,18 +1156,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   });
   const prStatus = prStatusIndicator(pr, linkedPullRequestStatus?.sourceControlProvider, messages);
 
-  const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
-  const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
-  const showInstanceBadge =
-    providerEntry !== null &&
-    shouldShowInstanceBadge(providerEntry, props.providerEntryByInstanceId.values());
-  const selectedModel = providerEntry?.models.find(
-    (model) => model.slug === thread.modelSelection.model,
-  );
-  const modelLabel = selectedModel
-    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
-    : formatModelSlugName(thread.modelSelection.model);
-
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const detailsTooltip = (
     <SidebarThreadTooltip
@@ -1168,14 +1165,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       projectDisplayName={props.projectDisplayName}
       environmentLabel={props.environmentLabel}
       environmentMachine={props.environmentMachine}
-      providerEntry={providerEntry}
       providerEntryByInstanceId={props.providerEntryByInstanceId}
-      showInstanceBadge={showInstanceBadge}
-      modelInstanceId={modelInstanceId}
-      modelLabel={modelLabel}
       branchMismatch={branchMismatch}
-      terminalStatus={terminalStatus}
-      terminalProcessCount={terminalProcessCount}
     />
   );
 
@@ -2334,9 +2325,98 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
 });
 
-const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
+const scrollHighlightedResultIntoView = (node: HTMLElement | null) => {
   node?.scrollIntoView({ block: "nearest" });
 };
+
+export const SidebarThreadPreview = memo(function SidebarThreadPreview(
+  props: Pick<
+    SidebarThreadRowProps,
+    | "thread"
+    | "isActive"
+    | "wokeAt"
+    | "project"
+    | "projectDisplayName"
+    | "projectIconFallbacks"
+    | "environmentLabel"
+    | "environmentMachine"
+    | "providerEntryByInstanceId"
+    | "onThreadActivate"
+  >,
+) {
+  const gt = useGT();
+  const thread = useSidebarRowThread(props.thread);
+  const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  const key = scopedThreadKey(threadRef);
+  const localVisit = useUiStateStore((state) => state.threadLastVisitedAtById[key]);
+  const { status, topStatus } = resolveSidebarThreadStatus(
+    thread,
+    resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisit),
+    props.wokeAt,
+    gt,
+  );
+  const accessibility = resolveSidebarRowAccessibility({
+    title: thread.title,
+    statusLabel: topStatus?.label ?? null,
+    projectDisplayName: props.projectDisplayName,
+    isActive: props.isActive,
+  });
+  const { monogram, color } = deriveProjectIdentity(thread.title);
+  return (
+    <ThreadHoverCardTrigger
+      align="center"
+      sideOffset={8}
+      card={
+        <SidebarThreadTooltip
+          thread={thread}
+          project={props.project}
+          projectIconFallbacks={props.projectIconFallbacks ?? []}
+          projectDisplayName={props.projectDisplayName}
+          environmentLabel={props.environmentLabel}
+          environmentMachine={props.environmentMachine}
+          providerEntryByInstanceId={props.providerEntryByInstanceId}
+          branchMismatch={null}
+          activity={
+            <div className="flex items-center justify-between gap-3">
+              {topStatus ? (
+                <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+              ) : null}
+              <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+            </div>
+          }
+        />
+      }
+      render={
+        <button
+          type="button"
+          ref={props.isActive ? scrollHighlightedResultIntoView : undefined}
+          data-sidebar-row={key}
+          aria-label={accessibility.label}
+          aria-current={accessibility.current}
+          onClick={() => props.onThreadActivate(threadRef)}
+          className={cn(
+            "relative mb-1 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none last:mb-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            props.isActive
+              ? "bg-sidebar-row-active before:absolute before:-left-1 before:h-5 before:w-0.5 before:rounded-r before:bg-sidebar-foreground"
+              : "hover:bg-sidebar-row-hover",
+          )}
+        />
+      }
+    >
+      <ProjectMonogram text={monogram} color={color} className="size-6" />
+      {topStatus ? (
+        <span
+          className={cn(
+            "absolute right-0 bottom-0 flex size-4 items-center justify-center rounded-full bg-sidebar",
+            topStatus.className,
+          )}
+        >
+          <TopStatusIcon icon={topStatus.icon} className="translate-y-0" />
+        </span>
+      ) : null}
+    </ThreadHoverCardTrigger>
+  );
+});
 
 export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   isSettled: boolean;
@@ -2365,7 +2445,6 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   ) => void;
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
-  const messages = useMessages();
   const thread =
     useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ?? props.thread;
   const accessibility = resolveSidebarRowAccessibility({
@@ -2413,22 +2492,6 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     activeThreadBranch: thread.branch,
     currentGitBranch: visibleGitStatus?.refName ?? null,
   });
-  const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
-  const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
-  const showInstanceBadge =
-    providerEntry !== null &&
-    shouldShowInstanceBadge(providerEntry, props.providerEntryByInstanceId.values());
-  const selectedModel = providerEntry?.models.find(
-    (model) => model.slug === thread.modelSelection.model,
-  );
-  const modelLabel = selectedModel
-    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
-    : thread.modelSelection.model;
-  const runningTerminalIds = useThreadRunningTerminalIds({
-    environmentId: thread.environmentId,
-    threadId: thread.id,
-  });
-  const terminalStatus = terminalStatusFromRunningIds(runningTerminalIds, messages);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
   const onFileDropThreads = props.onFileDropThreads;
   const fileDropHandlers = makeWorkspaceFileDropHandlers({
@@ -2454,14 +2517,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             projectDisplayName={props.projectDisplayName}
             environmentLabel={props.environmentLabel}
             environmentMachine={props.environmentMachine}
-            providerEntry={providerEntry}
             providerEntryByInstanceId={props.providerEntryByInstanceId}
-            showInstanceBadge={showInstanceBadge}
-            modelInstanceId={modelInstanceId}
-            modelLabel={modelLabel}
             branchMismatch={branchMismatch}
-            terminalStatus={terminalStatus}
-            terminalProcessCount={runningTerminalIds.length}
           />
         }
         render={

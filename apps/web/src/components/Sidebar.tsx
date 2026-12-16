@@ -91,7 +91,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
 
 import {
@@ -252,6 +252,7 @@ import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
+import { TooltipScrollDismissArea } from "./ui/tooltip";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import {
   joinableGroups,
@@ -282,6 +283,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import {
   SidebarSearchResultRow,
+  SidebarThreadPreview,
   SortableThreadRow,
   type SidebarProviderEntry,
   type SidebarSweepAction,
@@ -1018,7 +1020,13 @@ function readRouteThreadKey(router: AnyRouter): string | null {
   return ref === null ? null : scopedThreadKey(ref);
 }
 
-export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
+export default function Sidebar({
+  routeReveal,
+  previewHost,
+}: {
+  routeReveal: SidebarRouteReveal;
+  previewHost?: HTMLElement | null;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const {
@@ -3681,6 +3689,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openCommandPalette({ open: "new-thread-in" });
   };
 
+  const activatePreview = useStableCallback(navigateToThread);
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
     (shouldCreateNewThreadInCurrentProject(false, scopeGroups.length, projectGroups.length)
@@ -3689,6 +3698,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
     <SidebarFolderDrop>
+      {previewHost &&
+        orderedThreadKeys.length > 0 &&
+        createPortal(
+          <TooltipScrollDismissArea
+            ref={attachSidebarTree}
+            className="flex flex-col items-center overflow-y-auto overscroll-contain [scrollbar-width:none]"
+          >
+            {orderedThreadKeys.map((key) => {
+              const thread = threadByKey.get(key);
+              if (!thread) return null;
+              const projectKey = `${thread.environmentId}:${thread.projectId}` as const;
+              return (
+                <SidebarThreadPreview
+                  key={key}
+                  thread={thread}
+                  isActive={routeRowThreadKey === key}
+                  wokeAt={threadWokeAt(thread, { now: snoozeNow })}
+                  project={projectByKey.get(projectKey) ?? null}
+                  projectDisplayName={projectDisplayNameByKey.get(projectKey) ?? null}
+                  projectIconFallbacks={projectIconFallbacksByKey.get(projectKey)}
+                  environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                  environmentMachine={environmentMachineById.get(thread.environmentId) ?? "server"}
+                  providerEntryByInstanceId={
+                    providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES
+                  }
+                  onThreadActivate={activatePreview}
+                />
+              );
+            })}
+          </TooltipScrollDismissArea>,
+          previewHost,
+        )}
       <SidebarChromeHeader isElectron={isElectron} />
       <SidebarContent
         ref={sidebarContentRef}
