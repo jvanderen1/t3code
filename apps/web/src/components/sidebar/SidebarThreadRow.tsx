@@ -2446,7 +2446,7 @@ export const SidebarThreadPreview = memo(function SidebarThreadPreview(
             "relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             !props.groupRowId && "mb-1 last:mb-2",
             props.isActive
-              ? "bg-sidebar-row-active before:absolute before:-left-1 before:h-5 before:w-0.5 before:rounded-r before:bg-sidebar-foreground"
+              ? "before:absolute before:left-0.75 before:h-4 before:w-0.5 before:rounded-full before:bg-sidebar-foreground"
               : "hover:bg-sidebar-row-hover",
           )}
         />
