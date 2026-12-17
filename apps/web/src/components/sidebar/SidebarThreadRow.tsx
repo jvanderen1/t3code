@@ -270,8 +270,21 @@ function terminalProcessLabel(count: number, resolve: MessageResolver): string {
 // The compact provider's account tab ring reaches past the icon's right edge, and the tab hangs
 // below it. A clipped line ending in it keeps room past its right edge without moving its items.
 const LINE_BADGE_ROOM_CLASS_NAME = "-mr-0.75 pr-0.75";
-const DIMMED_PROJECT_ICON_CLASS_NAME =
-  "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0";
+
+function ThreadMonogram(props: { title: string; isActive: boolean; compact?: boolean }) {
+  return (
+    <ProjectMonogram
+      text={projectMonogram(props.title)}
+      className={cn(
+        "rounded-[25%] bg-sidebar",
+        props.compact && "size-6",
+        props.isActive
+          ? "text-sidebar-foreground *:bg-sidebar-foreground/18"
+          : "text-sidebar-foreground/80 *:bg-sidebar-foreground/10",
+      )}
+    />
+  );
+}
 
 export function SidebarProviderStack(props: {
   thread: SidebarThreadSummary;
@@ -1551,16 +1564,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
   // Components are created here rather than in itemNode, where the compiler cannot cache them:
   // a fresh element would re-render each one whenever the row does.
+  const threadMonogram = <ThreadMonogram title={thread.title} isActive={props.isActive} />;
   const projectFavicon = props.project ? (
     <ProjectFavicon
       project={props.project}
       fallbackProjects={projectIconFallbacks}
-      className={cn(
-        "size-4 shrink-0",
-        variant === "outline" &&
-          variantAction === "unsettle" &&
-          `transition-opacity ${DIMMED_PROJECT_ICON_CLASS_NAME}`,
-      )}
+      className="size-4 shrink-0"
     />
   ) : null;
   const compactEnvironment =
@@ -1721,6 +1730,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "title":
         return (
           <>
+            {threadMonogram}
             {title}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
@@ -1935,8 +1945,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
-                // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline && "ps-3",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1950,24 +1959,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-            {inFolder ? null : (
-              <span
-                className={cn(
-                  "flex shrink-0 items-center transition-opacity",
-                  (!props.isActive || variantAction === "unsettle") &&
-                    DIMMED_PROJECT_ICON_CLASS_NAME,
-                )}
-              >
-                {props.project ? (
-                  <ProjectFavicon
-                    project={props.project}
-                    fallbackProjects={projectIconFallbacks}
-                    className="size-4"
-                  />
-                ) : null}
-              </span>
-            )}
-            {outline ? projectFavicon : null}
+            {threadMonogram}
             {draftIndicator}
             {title}
             {outline ? (
@@ -2365,20 +2357,28 @@ export function GroupMemberPreview(props: { thread: SidebarThreadSummary; wokeAt
 export function SidebarPreviewBadge({
   status,
   children,
+  className,
 }: {
   status: ReturnType<typeof resolveSidebarThreadStatus>["topStatus"];
   children?: ReactNode;
+  className?: string;
 }) {
   if (!status && !children) return null;
   return (
-    <span className="absolute right-0.5 bottom-px flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sidebar text-2xs leading-none font-medium tabular-nums">
+    <span
+      className={cn(
+        "flex h-3.5 min-w-3.5 items-center justify-center text-2xs leading-none font-medium tabular-nums",
+        status?.icon !== "approval" && "rounded-full bg-sidebar",
+        className,
+      )}
+    >
       {status ? (
         <>
           <TopStatusIcon icon={status.icon} className={cn("translate-y-0", status.className)} />
           <span className="sr-only">{status.label}</span>
         </>
       ) : (
-        <span className="px-0.5">{children}</span>
+        children
       )}
     </span>
   );
@@ -2452,16 +2452,8 @@ export const SidebarThreadPreview = memo(function SidebarThreadPreview(
         />
       }
     >
-      <ProjectMonogram
-        text={projectMonogram(thread.title)}
-        className={cn(
-          "size-6 rounded-md bg-sidebar",
-          props.isActive
-            ? "text-sidebar-foreground *:bg-sidebar-foreground/18"
-            : "text-sidebar-foreground/80 *:bg-sidebar-foreground/10",
-        )}
-      />
-      <SidebarPreviewBadge status={topStatus} />
+      <ThreadMonogram title={thread.title} isActive={props.isActive} compact />
+      <SidebarPreviewBadge status={topStatus} className="absolute right-0.5 bottom-px" />
     </ThreadHoverCardTrigger>
   );
 });
@@ -2613,19 +2605,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
           />
         }
       >
-        {props.project ? (
-          <ProjectFavicon
-            project={props.project}
-            fallbackProjects={projectIconFallbacks}
-            className={cn(
-              "size-4 shrink-0 transition-opacity",
-              props.isSettled &&
-                !props.isRouteActive &&
-                !props.isHighlighted &&
-                "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
-            )}
-          />
-        ) : null}
+        <ThreadMonogram title={thread.title} isActive={props.isRouteActive} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2.5">
             <span

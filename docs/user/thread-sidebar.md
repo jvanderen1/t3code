@@ -33,7 +33,7 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 ## Sidebar layout and organization
 
-- **Switch threads with the sidebar collapsed** on web and desktop. Click the sidebar toggle or drag the sidebar’s right edge past its minimum width. Each visible thread keeps its initials and a status badge when it needs input or has finished work you haven’t seen. Hover over a preview or use the arrow keys to see details. Click or press Enter to open the thread. Use the toggle or drag the handle beside the previews to restore the full list.
+- **Switch threads with the sidebar collapsed** on web and desktop. Click the sidebar toggle or drag the sidebar’s right edge past its minimum width. Each thread shows the same title initials in both views. A badge appears when a thread needs input or has finished work you haven’t seen. Hover over a preview or use the arrow keys to see details. Click or press Enter to open the thread. Use the toggle or drag the handle beside the previews to restore the full list.
 - **Drop files onto a thread** (web/desktop): Drag files from your computer onto any thread row to open it and attach them to its composer.
 - **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange threads** or **Move up / Move down** in the thread menu. Custom order syncs across devices (requires an up-to-date server).
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).

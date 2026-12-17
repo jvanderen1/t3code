@@ -306,27 +306,26 @@ export function SidebarThreadGroupPreview(props: {
             data-sidebar-row={id}
             aria-expanded={!collapsed}
             onClick={props.onToggle}
-            className="relative flex size-10 cursor-pointer items-start justify-center rounded-lg pt-1 outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="grid size-10 cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center justify-items-center rounded-lg px-0.5 pb-0.5 outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
       >
         <span className="sr-only">{group.name}</span>
-        {group.icon ? (
-          <ThreadGroupIcon icon={group.icon} className="size-5" />
-        ) : (
-          <FolderIcon className="size-5" />
-        )}
+        <span className="row-span-2 flex aspect-square w-full max-w-5">
+          {group.icon ? (
+            <ThreadGroupIcon icon={group.icon} className="size-full" />
+          ) : (
+            <FolderIcon className="size-full" />
+          )}
+        </span>
+        <SidebarPreviewBadge status={status}>
+          {Math.min(members.length, 99)}
+          {partial || members.length > 99 ? "+" : null}
+        </SidebarPreviewBadge>
         <ChevronDownIcon
           strokeWidth={2.5}
-          className={cn(
-            "absolute bottom-px left-0.5 size-3.5 text-secondary-label",
-            collapsed && "-rotate-90",
-          )}
+          className={cn("size-3.5 text-secondary-label", collapsed && "-rotate-90")}
         />
-        <SidebarPreviewBadge status={status}>
-          {members.length}
-          {partial ? "+" : null}
-        </SidebarPreviewBadge>
       </ThreadHoverCardTrigger>
       {props.children}
     </div>
